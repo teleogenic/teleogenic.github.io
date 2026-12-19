@@ -23,11 +23,37 @@
         cursor: default;
         touch-action: manipulation;
     }
+
+    #rotateNotice {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: #08090c;
+    color: #dce6f2;
+    font-family: Consolas, monospace;
+    font-size: 16px;
+    text-align: center;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+    padding: 24px;
+    box-sizing: border-box;
+}
+
+@media (orientation: portrait) and (pointer: coarse) {
+    #rotateNotice {
+        display: flex;
+    }
+}
+    
 </style>
 </head>
 
 <body>
-
+<div id="rotateNotice">
+    Please rotate your device for the best experience.
+</div>
+    
 <h1 style="position:absolute;left:-9999px;">
     Stefan Anderson
 </h1>
