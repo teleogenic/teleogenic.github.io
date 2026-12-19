@@ -168,6 +168,40 @@ let scrollPosition = 0;
 let lastTime = performance.now();
 
 // ==========================================
+// AUDIO ANALYSER
+// ==========================================
+
+let audioContext = null;
+let analyser = null;
+let frequencyData = null;
+
+const vuLevels = [0, 0, 0, 0];
+
+function initAudioAnalyser() {
+    if (audioContext) return;
+
+    const AudioContextClass =
+        window.AudioContext || window.webkitAudioContext;
+
+    if (!AudioContextClass) return;
+
+    audioContext = new AudioContextClass();
+
+    analyser = audioContext.createAnalyser();
+    analyser.fftSize = 2048;
+    analyser.smoothingTimeConstant = 0.75;
+
+    const source =
+        audioContext.createMediaElementSource(audio);
+
+    source.connect(analyser);
+    analyser.connect(audioContext.destination);
+
+    frequencyData =
+        new Uint8Array(analyser.frequencyBinCount);
+}
+
+// ==========================================
 // STARFIELD
 // ==========================================
 
@@ -761,6 +795,79 @@ function drawSinusScroll() {
 }
 
 // ==========================================
+// FOUR-BAND VU METER
+// ==========================================
+
+function drawVuMeter() {
+    if (!analyser || !frequencyData) return;
+
+    analyser.getByteFrequencyData(frequencyData);
+
+    const bands = [
+        [2, 8],
+        [8, 24],
+        [24, 64],
+        [64, 160]
+    ];
+
+    const barWidth = Math.max(5, w * 0.008);
+    const gap = barWidth * 0.65;
+
+    const maxHeight = Math.min(55, h * 0.10);
+    const totalWidth = 4 * barWidth + 3 * gap;
+
+    const startX = (w - totalWidth) / 2;
+    const bottomY = h - Math.max(12, h * 0.035);
+
+    for (let i = 0; i < 4; i++) {
+        const [start, end] = bands[i];
+
+        let sum = 0;
+
+        for (let j = start; j < end; j++) {
+            sum += frequencyData[j];
+        }
+
+        const target =
+            (sum / (end - start)) / 255;
+
+        const smoothing =
+            target > vuLevels[i] ? 0.35 : 0.08;
+
+        vuLevels[i] +=
+            (target - vuLevels[i]) * smoothing;
+
+        const level = Math.max(
+            0,
+            Math.min(1, vuLevels[i])
+        );
+
+        const x = startX + i * (barWidth + gap);
+        const barHeight = level * maxHeight;
+
+        ctx.fillStyle = "rgba(190,205,220,0.65)";
+
+        ctx.fillRect(
+            x,
+            bottomY - barHeight,
+            barWidth,
+            barHeight
+        );
+
+        if (level > 0.03) {
+            ctx.fillStyle = "rgba(255,235,50,0.85)";
+
+            ctx.fillRect(
+                x,
+                bottomY - barHeight - 3,
+                barWidth,
+                2
+            );
+        }
+    }
+}
+
+// ==========================================
 // MAIN ANIMATION LOOP
 // ==========================================
 
@@ -788,6 +895,7 @@ function animate(now) {
     drawVectorbobs();
     drawLogo();
     drawSinusScroll();
+    drawVuMeter();
 
     requestAnimationFrame(animate);
 }
@@ -800,8 +908,15 @@ requestAnimationFrame(animate);
 
 audio.play().catch(() => {});
 
-// Left click: toggle fullscreen
+// Left click: activate audio analyser and fullscreen
 canvas.addEventListener("click", async () => {
+    initAudioAnalyser();
+
+    if (audioContext &&
+        audioContext.state === "suspended") {
+        await audioContext.resume();
+    }
+
     if (audio.paused) {
         audio.play().catch(() => {});
     }
@@ -824,6 +939,5 @@ canvas.addEventListener("contextmenu", e => {
 });
 
 </script>
-
 </body>
 </html>
