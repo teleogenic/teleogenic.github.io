@@ -174,8 +174,10 @@ let lastTime = performance.now();
 let audioContext = null;
 let analyser = null;
 let frequencyData = null;
+let audioSource = null;
 
 const vuLevels = [0, 0, 0, 0];
+const vuPeaks = [0, 0, 0, 0];
 
 function initAudioAnalyser() {
     if (audioContext) return;
@@ -183,22 +185,46 @@ function initAudioAnalyser() {
     const AudioContextClass =
         window.AudioContext || window.webkitAudioContext;
 
-    if (!AudioContextClass) return;
+    if (!AudioContextClass) {
+        console.warn("Web Audio API not supported.");
+        return;
+    }
 
-    audioContext = new AudioContextClass();
+    try {
+        audioContext = new AudioContextClass();
 
-    analyser = audioContext.createAnalyser();
-    analyser.fftSize = 2048;
-    analyser.smoothingTimeConstant = 0.75;
+        analyser = audioContext.createAnalyser();
+        analyser.fftSize = 2048;
+        analyser.smoothingTimeConstant = 0.65;
 
-    const source =
-        audioContext.createMediaElementSource(audio);
+        audioSource =
+            audioContext.createMediaElementSource(audio);
 
-    source.connect(analyser);
-    analyser.connect(audioContext.destination);
+        audioSource.connect(analyser);
+        analyser.connect(audioContext.destination);
 
-    frequencyData =
-        new Uint8Array(analyser.frequencyBinCount);
+        frequencyData =
+            new Uint8Array(analyser.frequencyBinCount);
+
+    } catch (err) {
+        console.error("Audio analyser initialization failed:", err);
+    }
+}
+
+async function resumeAudioAnalyser() {
+    if (!audioContext) {
+        initAudioAnalyser();
+    }
+
+    if (!audioContext) return;
+
+    if (audioContext.state !== "running") {
+        try {
+            await audioContext.resume();
+        } catch (err) {
+            console.warn("Could not resume audio analyser:", err);
+        }
+    }
 }
 
 // ==========================================
@@ -516,428 +542,3 @@ function drawVectorbobs() {
 
         ctx.beginPath();
         ctx.arc(bob.x, bob.y, r, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle =
-            `rgba(${base.join(",")},0.6)`;
-
-        ctx.lineWidth = 1.2;
-        ctx.stroke();
-
-        ctx.fillStyle = "rgba(245,245,245,0.67)";
-
-        ctx.beginPath();
-        ctx.arc(
-            bob.x - r * 0.35,
-            bob.y - r * 0.35,
-            r * 0.16,
-            0,
-            Math.PI * 2
-        );
-        ctx.fill();
-    }
-}
-
-// ==========================================
-// METALLIC LOGO
-// ==========================================
-
-function drawLogo() {
-    const fontSize = Math.max(
-        10,
-        Math.min(72, w * 0.055, h * 0.10)
-    );
-
-    ctx.font = `bold ${fontSize}px Consolas`;
-
-    const maxWidth = w * 0.85;
-    const measuredWidth =
-        ctx.measureText(LOGO_TEXT).width;
-
-    const adjustedSize =
-        measuredWidth > maxWidth
-            ? fontSize * maxWidth / measuredWidth
-            : fontSize;
-
-    ctx.font = `bold ${adjustedSize}px Consolas`;
-
-    const logoWidth =
-        ctx.measureText(LOGO_TEXT).width;
-
-    const logoX = (w - logoWidth) / 2;
-
-    const subtitleSize =
-        Math.max(8, adjustedSize * 0.40);
-
-    const gap = Math.max(6, h * 0.015);
-
-    const totalHeight =
-        adjustedSize + gap + subtitleSize;
-
-    const logoY =
-        (h - totalHeight) / 2 + adjustedSize;
-
-    ctx.textBaseline = "alphabetic";
-
-    // Soft silver glow
-    ctx.save();
-
-    ctx.shadowColor = "rgba(200,220,245,0.35)";
-    ctx.shadowBlur = Math.max(5, adjustedSize * 0.25);
-
-    ctx.fillStyle = "#dce6f2";
-    ctx.fillText(LOGO_TEXT, logoX, logoY);
-
-    ctx.restore();
-
-    // Metallic silver gradient
-    const gradient = ctx.createLinearGradient(
-        0,
-        logoY - adjustedSize,
-        0,
-        logoY
-    );
-
-    gradient.addColorStop(0, "#d2dce8");
-    gradient.addColorStop(0.32, "#fafcff");
-    gradient.addColorStop(0.68, "#7d91a5");
-    gradient.addColorStop(1, "#dce6f2");
-
-    ctx.fillStyle = gradient;
-    ctx.fillText(LOGO_TEXT, logoX, logoY);
-
-    // Diagonal moving shine
-    const cycle = (bobTime * SHINE_SPEED) % 1;
-
-    const shineWidth =
-        Math.max(28, adjustedSize * 1.4);
-
-    const diagonal = adjustedSize * 0.65;
-
-    const startX =
-        logoX - shineWidth - diagonal;
-
-    const endX =
-        logoX + logoWidth + shineWidth + diagonal;
-
-    const shineX =
-        startX + cycle * (endX - startX);
-
-    const mask = document.createElement("canvas");
-
-    mask.width = Math.ceil(logoWidth + 4);
-    mask.height = Math.ceil(adjustedSize * 1.5);
-
-    const mctx = mask.getContext("2d");
-
-    mctx.font = `bold ${adjustedSize}px Consolas`;
-    mctx.textBaseline = "alphabetic";
-    mctx.fillStyle = "#fff";
-
-    mctx.fillText(
-        LOGO_TEXT,
-        2,
-        adjustedSize
-    );
-
-    const shineCanvas =
-        document.createElement("canvas");
-
-    shineCanvas.width = mask.width;
-    shineCanvas.height = mask.height;
-
-    const sctx = shineCanvas.getContext("2d");
-
-    const localX = shineX - logoX;
-
-    const shineGradient =
-        sctx.createLinearGradient(
-            localX,
-            0,
-            localX + shineWidth,
-            0
-        );
-
-    shineGradient.addColorStop(
-        0,
-        "rgba(255,255,255,0)"
-    );
-
-    shineGradient.addColorStop(
-        0.25,
-        "rgba(255,255,255,0.45)"
-    );
-
-    shineGradient.addColorStop(
-        0.5,
-        "rgba(255,255,255,1)"
-    );
-
-    shineGradient.addColorStop(
-        0.75,
-        "rgba(255,255,255,0.45)"
-    );
-
-    shineGradient.addColorStop(
-        1,
-        "rgba(255,255,255,0)"
-    );
-
-    sctx.fillStyle = shineGradient;
-
-    sctx.save();
-
-    sctx.transform(
-        1,
-        0,
-        -diagonal / adjustedSize,
-        1,
-        0,
-        0
-    );
-
-    sctx.fillRect(
-        localX,
-        0,
-        shineWidth,
-        mask.height
-    );
-
-    sctx.restore();
-
-    sctx.globalCompositeOperation = "destination-in";
-    sctx.drawImage(mask, 0, 0);
-
-    ctx.drawImage(
-        shineCanvas,
-        logoX - 2,
-        logoY - adjustedSize
-    );
-
-    // Yellow subtitle
-    ctx.font = `${subtitleSize}px Consolas`;
-    ctx.textAlign = "center";
-    ctx.fillStyle = COLORS.yellow;
-
-    ctx.fillText(
-        SUBTITLE,
-        w / 2,
-        logoY + gap + subtitleSize
-    );
-
-    ctx.textAlign = "left";
-}
-
-// ==========================================
-// RESPONSIVE SINUS SCROLL
-// ==========================================
-
-function drawSinusScroll() {
-    const fontSize = Math.max(
-        8,
-        Math.min(72, 16 * Math.min(scaleX, scaleY))
-    );
-
-    ctx.font = `bold ${fontSize}px Consolas`;
-    ctx.textBaseline = "alphabetic";
-
-    const charWidth = fontSize * 0.65;
-    const textWidth = SCROLL_TEXT.length * charWidth;
-
-    const scroll =
-        (scrollPosition * scaleX) % textWidth;
-
-    const plasmaTop = h * 0.64;
-    const plasmaBottom = h * 0.85;
-
-    const baseY =
-        (plasmaTop + plasmaBottom) / 2 +
-        fontSize * 0.35;
-
-    const amplitude = WAVE_AMPLITUDE * scaleY;
-    const waveLength = WAVE_LENGTH * scaleX;
-
-    const k = Math.PI * 2 / waveLength;
-    const phase = bobTime * WAVE_SPEED;
-
-    const shadowOffset =
-        Math.max(1, 1.5 * scaleY);
-
-    for (
-        let startX = -scroll;
-        startX < w;
-        startX += textWidth
-    ) {
-        for (let i = 0; i < SCROLL_TEXT.length; i++) {
-            const x = startX + i * charWidth;
-
-            if (x < -charWidth || x > w)
-                continue;
-
-            const wave =
-                Math.sin(k * x - phase) * amplitude;
-
-            const y = baseY + wave;
-            const char = SCROLL_TEXT[i];
-
-            ctx.fillStyle = "#000";
-
-            ctx.fillText(
-                char,
-                x + shadowOffset,
-                y + shadowOffset
-            );
-
-            ctx.fillStyle = COLORS.yellow;
-            ctx.fillText(char, x, y);
-        }
-    }
-}
-
-// ==========================================
-// FOUR-BAND VU METER
-// ==========================================
-
-function drawVuMeter() {
-    if (!analyser || !frequencyData) return;
-
-    analyser.getByteFrequencyData(frequencyData);
-
-    const bands = [
-        [2, 8],
-        [8, 24],
-        [24, 64],
-        [64, 160]
-    ];
-
-    const barWidth = Math.max(5, w * 0.008);
-    const gap = barWidth * 0.65;
-
-    const maxHeight = Math.min(55, h * 0.10);
-    const totalWidth = 4 * barWidth + 3 * gap;
-
-    const startX = (w - totalWidth) / 2;
-    const bottomY = h - Math.max(12, h * 0.035);
-
-    for (let i = 0; i < 4; i++) {
-        const [start, end] = bands[i];
-
-        let sum = 0;
-
-        for (let j = start; j < end; j++) {
-            sum += frequencyData[j];
-        }
-
-        const target =
-            (sum / (end - start)) / 255;
-
-        const smoothing =
-            target > vuLevels[i] ? 0.35 : 0.08;
-
-        vuLevels[i] +=
-            (target - vuLevels[i]) * smoothing;
-
-        const level = Math.max(
-            0,
-            Math.min(1, vuLevels[i])
-        );
-
-        const x = startX + i * (barWidth + gap);
-        const barHeight = level * maxHeight;
-
-        ctx.fillStyle = "rgba(190,205,220,0.65)";
-
-        ctx.fillRect(
-            x,
-            bottomY - barHeight,
-            barWidth,
-            barHeight
-        );
-
-        if (level > 0.03) {
-            ctx.fillStyle = "rgba(255,235,50,0.85)";
-
-            ctx.fillRect(
-                x,
-                bottomY - barHeight - 3,
-                barWidth,
-                2
-            );
-        }
-    }
-}
-
-// ==========================================
-// MAIN ANIMATION LOOP
-// ==========================================
-
-function animate(now) {
-    const dt = Math.min(
-        Math.max(0, (now - lastTime) / 1000),
-        0.05
-    );
-
-    lastTime = now;
-
-    rasterTime += dt;
-    bobTime += dt;
-    plasmaTime += dt;
-    scrollPosition += dt * SCROLL_SPEED;
-
-    updateStars(dt);
-
-    ctx.fillStyle = COLORS.background;
-    ctx.fillRect(0, 0, w, h);
-
-    drawStars();
-    drawPlasma();
-    drawRasterbars();
-    drawVectorbobs();
-    drawLogo();
-    drawSinusScroll();
-    drawVuMeter();
-
-    requestAnimationFrame(animate);
-}
-
-requestAnimationFrame(animate);
-
-// ==========================================
-// AUDIO AND DESKTOP CONTROLS
-// ==========================================
-
-audio.play().catch(() => {});
-
-// Left click: activate audio analyser and fullscreen
-canvas.addEventListener("click", async () => {
-    initAudioAnalyser();
-
-    if (audioContext &&
-        audioContext.state === "suspended") {
-        await audioContext.resume();
-    }
-
-    if (audio.paused) {
-        audio.play().catch(() => {});
-    }
-
-    try {
-        if (!document.fullscreenElement) {
-            await document.documentElement.requestFullscreen();
-        } else {
-            await document.exitFullscreen();
-        }
-    } catch (err) {
-        console.warn("Fullscreen unavailable:", err);
-    }
-});
-
-// Right click: open GitHub
-canvas.addEventListener("contextmenu", e => {
-    e.preventDefault();
-    window.location.href = "https://github.com/teleogenic";
-});
-
-</script>
-</body>
-</html>
