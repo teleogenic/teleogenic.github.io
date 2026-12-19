@@ -848,24 +848,75 @@ function toggleAudio() {
     }
 }
 
-// Desktop: right-click toggles audio
-canvas.addEventListener("contextmenu", e => {
-    e.preventDefault();
-    toggleAudio();
-});
+// ==========================================
+// DESKTOP CONTROLS
+// ==========================================
 
-// First ordinary click can unlock audio
-canvas.addEventListener("click", () => {
+// Left click: toggle fullscreen
+canvas.addEventListener("click", async () => {
+    // Start audio if blocked by browser
     if (audio.paused) {
         audio.play().catch(() => {});
     }
+
+    try {
+        if (!document.fullscreenElement) {
+            await document.documentElement.requestFullscreen();
+        } else {
+            await document.exitFullscreen();
+        }
+    } catch (err) {
+        console.warn("Fullscreen unavailable:", err);
+    }
 });
 
-// Mobile: tap toggles audio
+// Right click: open GitHub
+canvas.addEventListener("contextmenu", e => {
+    e.preventDefault();
+
+    window.location.href =
+        "https://github.com/teleogenic";
+});
+
+// ==========================================
+// MOBILE TOUCH CONTROLS
+// ==========================================
+
+let pressTimer = null;
+let longPressTriggered = false;
+
+// Touch start
+canvas.addEventListener("touchstart", e => {
+    longPressTriggered = false;
+
+    pressTimer = setTimeout(() => {
+        longPressTriggered = true;
+
+        window.location.href =
+            "https://github.com/teleogenic";
+    }, 500);
+}, { passive: true });
+
+// Touch end
 canvas.addEventListener("touchend", e => {
     e.preventDefault();
-    toggleAudio();
+
+    clearTimeout(pressTimer);
+
+    if (!longPressTriggered) {
+        toggleAudio();
+    }
 }, { passive: false });
+
+// Touch cancel
+canvas.addEventListener("touchcancel", () => {
+    clearTimeout(pressTimer);
+});
+
+// Prevent mobile long-press context menu
+canvas.addEventListener("contextmenu", e => {
+    e.preventDefault();
+});
 
 </script>
 
